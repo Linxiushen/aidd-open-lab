@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AIDD Open Lab · 零成本 AI 创新药早期发现与打榜工作台</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-badge">AI4S</div>
+        <div>
+          <h1 class="brand-title">AIDD Open Lab · 创新药早期发现工作台</h1>
+          <p class="brand-sub">RDKit 2026 真实化学信息学 · ECFP4 随机森林不确定性预测 · BRICS 从头分子生成 · CACHE / OpenADMET / Bohrium 就绪</p>
+        </div>
+      </div>
+      <div class="status-pill" id="engineStatusPill">正在连接本地 RDKit 引擎...</div>
+    </div>
+  </header>
+
+  <nav class="tabbar">
+    <div class="container tabbar-inner" role="tablist">
+      <button class="tab-btn active" data-tab="inspector" role="tab">1. 分子透视与排雷</button>
+      <button class="tab-btn" data-tab="generator" role="tab">2. AI 从头造新分子 (BRICS)</button>
+      <button class="tab-btn" data-tab="pipeline" role="tab">3. 盲测打榜与虚拟筛选</button>
+      <button class="tab-btn" data-tab="launchpad" role="tab">4. 零成本验证与 Bohrium 发布</button>
+    </div>
+  </nav>
+
+  <main class="container main-content">
+    <!-- 数据边界透明声明横幅 -->
+    <section class="transparency-banner">
+      <div>
+        <strong>数据与计算边界说明：</strong>
+        <span>2D 结构、分子量、cLogP、TPSA、QED、ESOL 水溶性、Murcko 母核、PAINS/Brenk 毒性排雷及 BRICS 分子衍生均为 <strong>100% RDKit 真实化学计算</strong>；预置预测模型基于 <strong id="trainSourceLabel">内置 36 个真实 FDA 药物药理学基准集</strong> 预训练，正式打榜可在「盲测打榜」页导入赛事官方 CSV 在线重训。</span>
+      </div>
+      <div class="cv-badges" id="cvBadges"></div>
+    </section>
+
+    <!-- Tab 1: 分子透视与成药性排雷 -->
+    <section class="tab-panel active" id="tab-inspector">
+      <div class="card input-card">
+        <div class="card-header">
+          <div>
+            <h2>输入分子 SMILES 表达式</h2>
+            <p class="muted">支持任意有机小分子标准或异构 SMILES，一键执行成药性评估、CYP3A4 代谢排雷与 CACHE 参赛资格审查</p>
+          </div>
+        </div>
+        <div class="smiles-bar">
+          <input id="smilesInput" type="text" class="mono-input" spellcheck="false"
+            value="COc1cc2ncnc(Nc3ccc(F)c(Cl)c3)c2cc1OCCCN1CCOCC1"
+            placeholder="粘贴分子 SMILES，例如 COc1cc2ncnc(Nc3ccc(F)c(Cl)c3)c2cc1OCCCN1CCOCC1" />
+          <button id="analyzeBtn" class="btn btn-primary">立即深度计算</button>
+        </div>
+        <div class="preset-row" id="presetButtons"></div>
+      </div>
+
+      <div class="grid-2col" id="inspectorResultGrid">
+        <!-- 左栏：2D 分子结构与成药雷达图 -->
+        <div class="card">
+          <div class="card-header-inline">
+            <h3>RDKit 2D 分子结构与成药窗口雷达</h3>
+            <span class="formula-tag" id="molFormula">--</span>
+          </div>
+          <div class="visual-split">
+            <div class="svg-box" id="molSvgBox"></div>
+            <div class="radar-box" id="molRadarBox"></div>
+          </div>
+          <div class="scaffold-box">
+            <div class="kv-line">
+              <span class="kv-label">规范化 SMILES</span>
+              <code id="canonicalSmiles" class="code-wrap">--</code>
+            </div>
+            <div class="kv-line">
+              <span class="kv-label">Bemis-Murcko 核心母核</span>
+              <div class="flex-wrap-gap">
+                <code id="murckoSmiles" class="code-wrap">--</code>
+                <span id="novelScaffoldBadge" class="badge">--</span>
+              </div>
+            </div>
+            <div class="kv-line">
+              <span class="kv-label">最近似已知药物 (ECFP4 Tanimoto)</span>
+              <span id="nearestDrugInfo">--</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右栏：AI 预测、赛事资格与理化指标 -->
+        <div class="card">
+          <div class="card-header-inline">
+            <h3>多目标成药指数 (MPO) 与盲测端点预测</h3>
+            <span id="cacheEligibleBadge" class="badge">--</span>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-box kpi-highlight">
+              <span class="kpi-label">综合成药指数 (MPO)</span>
+              <div class="kpi-value" id="kpiMpo">--</div>
+              <span class="kpi-sub">满分 100 · 综合活性/QED/安全</span>
+            </div>
+            <div class="kpi-box">
+              <span class="kpi-label">靶点结合潜能 (激酶示范 pIC50)</span>
+              <div class="kpi-value" id="kpiTarget">--</div>
+              <span class="kpi-sub" id="kpiTargetStd">不确定性 ±--</span>
+            </div>
+            <div class="kpi-box">
+              <span class="kpi-label">CYP3A4 抑制强度 (OpenADMET)</span>
+              <div class="kpi-value" id="kpiCyp">--</div>
+              <span class="kpi-sub" id="kpiCypRisk">--</span>
+            </div>
+            <div class="kpi-box">
+              <span class="kpi-label">定量类药性 (Bickerton QED)</span>
+              <div class="kpi-value" id="kpiQed">--</div>
+              <span class="kpi-sub" id="kpiEsol">水溶性 LogS: --</span>
+            </div>
+          </div>
+
+          <div id="cypPanelBanner" class="custom-pred-banner hidden"></div>
+          <div id="expansionPanelBox" class="prop-table" style="margin-bottom: 0.9rem;"></div>
+          <div id="customPredBanner" class="custom-pred-banner hidden"></div>
+
+          <div class="alert-panel" id="alertPanel"></div>
+
+          <h4 class="section-subtitle">精确理化参数与口服成药规则核验</h4>
+          <div class="prop-table" id="propTable"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 2: BRICS AI 从头分子衍生生成 -->
+    <section class="tab-panel" id="tab-generator">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>BRICS 逆合成片段重组 · 从头生成新颖候选分子</h2>
+            <p class="muted">基于药物化学家定义的 BRICS 合成断键规则，将多个已知活性分子的药效团打碎并跨分子重组，自动剔除 PAINS 假阳性，按综合成药指数 (MPO) 选出最优新分子。</p>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="seedTextarea">种子活性分子列表（每行一个 SMILES，默认载入吉非替尼 + 芦可替尼 + 托法替布）：</label>
+          <textarea id="seedTextarea" rows="4" class="mono-textarea">COc1cc2ncnc(Nc3ccc(F)c(Cl)c3)c2cc1OCCCN1CCOCC1
+N#CC[C@H](C1CCCC1)n1cc(-c2ncnc3[nH]ccc23)cn1
+C[C@@H]1CCN(C(=O)CC#N)C[C@@H]1N(C)c1ncnc2[nH]ccc12</textarea>
+        </div>
+        <div class="action-bar">
+          <button id="generateBtn" class="btn btn-primary">运行 BRICS 重组生成新分子</button>
+          <button id="pushGeneratedToScreenBtn" class="btn btn-secondary" disabled>将生成的新分子全部送入「盲测筛选池」</button>
+          <span class="muted" id="genSummaryText"></span>
+        </div>
+      </div>
+
+      <div class="mol-cards-grid" id="generatedGrid"></div>
+    </section>
+
+    <!-- Tab 3: 盲测打榜与虚拟筛选流水线 -->
+    <section class="tab-panel" id="tab-pipeline">
+      <div class="card" id="openadmetReadyCard" style="margin-bottom: 1.25rem; border-color: #99f6e4; background: linear-gradient(135deg, #f0fdfa, #f8fafc);">
+        <div class="card-header-inline" style="margin-bottom: 0.5rem;">
+          <h3>🏆 已就绪：OpenADMET 2026 官方真题集 (4,905 训练分子 + 750 盲测分子) 实测成果</h3>
+          <span class="badge badge-ok">本地已全量跑通并完成官方揭盲对账</span>
+        </div>
+        <p class="muted" style="margin: 0 0 0.8rem;" id="openadmetSummaryLine">已自动下载 Hugging Face 官方数据集并完成 4 大人体代谢酶赛道建模与 750 分子盲测推理。</p>
+        <div class="action-bar" style="margin-top: 0;">
+          <button id="loadRealBlindSampleBtn" class="btn btn-primary">一键抽样 25 个官方盲测真题分子 (OCNT-*) 送入下方筛选池</button>
+          <a href="/api/download_submission/openadmet" class="btn btn-secondary" style="text-decoration:none;">下载完整 750 分子 OpenADMET 竞赛提交 CSV</a>
+          <a href="/api/download_submission/cache_top100" class="btn btn-ghost" style="text-decoration:none;">下载筛出的 Top 100 无 PAINS 洁净候选分子 CSV</a>
+        </div>
+      </div>
+
+      <div class="grid-2col">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>A. 上传/粘贴赛事训练集 CSV 在线重训模型</h2>
+              <p class="muted">支持 OpenADMET / Polaris Hub / ChEMBL 标准 CSV（含 SMILES 列与数值标签列），实时评估 5-Fold 交叉验证 MAE、R² 与 Spearman 秩相关系数。</p>
+            </div>
+          </div>
+          <div class="inline-inputs">
+            <div>
+              <label>SMILES 列名</label>
+              <input id="csvSmilesCol" type="text" value="smiles" class="text-input" />
+            </div>
+            <div>
+              <label>目标性质列名</label>
+              <input id="csvTargetCol" type="text" value="pIC50" class="text-input" />
+            </div>
+            <div>
+              <label>导入本地 CSV 文件</label>
+              <input id="csvFileInput" type="file" accept=".csv" class="file-input" />
+            </div>
+          </div>
+          <textarea id="trainCsvTextarea" rows="6" class="mono-textarea" placeholder="smiles,pIC50&#10;COc1cc2ncnc(Nc3ccc(F)c(Cl)c3)c2cc1OCCCN1CCOCC1,8.15&#10;..."></textarea>
+          <div class="action-bar">
+            <button id="loadDemoCsvBtn" class="btn btn-ghost">填入示例训练集</button>
+            <button id="trainCsvBtn" class="btn btn-primary">执行 5-Fold 交叉验证重训</button>
+          </div>
+          <div id="trainMetricsOutput" class="metrics-result-box"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>B. 批量虚拟筛选池 & 导出标准竞赛提交 CSV</h2>
+              <p class="muted">每行格式：<code>名称,SMILES</code>（或仅填 <code>SMILES</code>）。自动标红 PAINS 假阳性结构，导出 CACHE 提交文件时自动剔除违规分子。</p>
+            </div>
+          </div>
+          <textarea id="batchScreenTextarea" rows="9" class="mono-textarea">Gefitinib,COc1cc2ncnc(Nc3ccc(F)c(Cl)c3)c2cc1OCCCN1CCOCC1
+Osimertinib,COc1cc(N(C)CCN(C)C)c(NC(=O)C=C)cc1Nc1nccc(-c2cn(C)c3ccccc23)n1
+Ruxolitinib,N#CC[C@H](C1CCCC1)n1cc(-c2ncnc3[nH]ccc23)cn1
+Nirmatrelvir,CC1(C)[C@@H]2[C@H]1[C@H](N(C(=O)[C@H](C(C)(C)C)NC(=O)C(F)(F)F)C[C@H]2C(=O)N[C@@H](C[C@@H]1CCNC1=O)C#N)C
+Ketoconazole_HighCYP,CC(=O)N1CCN(c2ccc(OCC3COC(Cn4ccnc4)(c4ccc(Cl)cc4Cl)O3)cc2)CC1
+Rhodanine_PAINS_Trap,O=C1NC(=S)SC1=Cc1ccc(O)c(O)c1
+Aspirin_Control,CC(=O)Oc1ccccc1C(=O)O</textarea>
+          <div class="action-bar">
+            <button id="runBatchBtn" class="btn btn-primary">运行批量筛选与排雷</button>
+            <button id="exportCacheBtn" class="btn btn-secondary">下载 CACHE Challenge 提交 CSV</button>
+            <button id="exportOpenAdmetBtn" class="btn btn-ghost">下载 OpenADMET 提交 CSV</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top: 1.25rem;">
+        <div class="card-header-inline">
+          <h3>虚拟筛选排行榜结果</h3>
+          <span class="muted" id="batchCountInfo">点击「运行批量筛选与排雷」查看排序</span>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table" id="batchResultTable">
+            <thead>
+              <tr>
+                <th>排名</th>
+                <th>化合物 ID</th>
+                <th>MPO 总分</th>
+                <th>靶点 pIC50</th>
+                <th>CYP3A4 风险</th>
+                <th>自定义端点</th>
+                <th>QED</th>
+                <th>ESOL LogS</th>
+                <th>PAINS 排雷</th>
+                <th>新颖母核</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 4: 零成本湿实验验证与 AI4S 平台发布导航 -->
+    <section class="tab-panel" id="tab-launchpad">
+      <div class="grid-2col">
+        <div class="card launch-card">
+          <div class="launch-tag tag-green">零成本真实验室湿实验盲测</div>
+          <h2>1. CACHE Challenge (官方出钱帮你做湿实验测活性)</h2>
+          <p>由加拿大开源药物非营利组织 <strong>Conscience</strong> 与结构基因组学联盟 (SGC) 运营。已推进至 #7 (PGK2)、#8 (GID4 / PROTAC 靶点) 及新轮次。</p>
+          <ul class="step-list">
+            <li><strong>零成本机制：</strong>你只需用计算/AI 方法从商业化合物库（如 Enamine REAL）筛出 50~100 个分子提交列表；通过初审后，官方合作实验室免费采购/合成并在真实生物实验中测试结合活性（如 SPR / 晶体学 / IC50）。</li>
+            <li><strong>必避红线：</strong>提交分子严禁包含 <strong>PAINS 泛测定干扰结构</strong>（使用本工作台第 1/3 页自动拦截），且看重 <strong>新颖 Bemis-Murcko 母核</strong>。</li>
+            <li><strong>参赛官网：</strong><a href="https://cache-challenge.org" target="_blank" rel="noopener">https://cache-challenge.org</a> 与 <a href="https://conscience.ca" target="_blank" rel="noopener">https://conscience.ca</a></li>
+          </ul>
+        </div>
+
+        <div class="card launch-card">
+          <div class="launch-tag tag-blue">全球药企紧盯的成药性盲测榜</div>
+          <h2>2. OpenADMET & Polaris Hub 实时盲测赛</h2>
+          <p>由 OpenADMET 与 Polaris 联合举办（NVIDIA、Recursion、Inductive Bio 同台打榜），2026 重点赛道包括 <strong>CYP450 (3A4/2D6/2C9/1A2) 抑制盲测</strong> 与 <strong>PXR 结构/成药性挑战</strong>。</p>
+          <ul class="step-list">
+            <li><strong>怎么零成本打榜：</strong>去官网下载公开训练集 CSV → 拖入本工作台「3. 盲测打榜」在线训练（或在 Python 中基于 <code>aidd_engine.py</code> 叠加 LightGBM / Chemprop GNN）→ 导出盲测集预测值提交上榜。</li>
+            <li><strong>参赛入口：</strong><a href="https://openadmet.org" target="_blank" rel="noopener">https://openadmet.org</a> · <a href="https://polarishub.io" target="_blank" rel="noopener">https://polarishub.io</a> · Hugging Face <code>openadmet</code> 组织主页</li>
+          </ul>
+        </div>
+
+        <div class="card launch-card">
+          <div class="launch-tag tag-teal">国内首选 AI4Science 算力与应用变现平台</div>
+          <h2>3. 深势科技 · 玻尔 (Bohrium) 发布你的科研 App</h2>
+          <p>本项目根目录已为你配好兼容玻尔镜像中心的 <code>Dockerfile</code>（内置清华 PyPI 源加速与端口环境变量）。</p>
+          <ul class="step-list">
+            <li><strong>第 1 步（领免费算力）：</strong>注册登录 <a href="https://www.bohrium.com" target="_blank" rel="noopener">https://www.bohrium.com</a>，领取新用户/科研扶持免费算力券。</li>
+            <li><strong>第 2 步（构建镜像）：</strong>进入 Bohrium「镜像中心」→ 选择「基于 Dockerfile 构建」→ 上传当前 <code>aidd-open-lab</code> 文件夹。</li>
+            <li><strong>第 3 步（发布到应用广场）：</strong>在 Bohrium「Apps 开发者中心」关联该镜像，设置端口 <code>7860</code>（或设置环境变量 <code>PORT=8501</code>），一键上架供全国高校课题组与药企研究员在线调用！</li>
+          </ul>
+        </div>
+
+        <div class="card launch-card">
+          <div class="launch-tag tag-amber">全球 AI Bio 开源获客阵地</div>
+          <h2>4. Hugging Face Spaces 一键零成本全球托管</h2>
+          <p>Hugging Face 提供免费的 2 vCPU / 16GB 内存 Docker 空间，足够流畅运行本套 RDKit + 随机森林推理工作台！</p>
+          <ul class="step-list">
+            <li><strong>第 1 步：</strong>访问 <a href="https://huggingface.co/new-space" target="_blank" rel="noopener">huggingface.co/new-space</a>，新建一个 Space，SDK 选择 <strong>Docker (Blank)</strong>，硬件选免费的 <code>CPU basic · Free</code>。</li>
+            <li><strong>第 2 步：</strong>将 <code>aidd-open-lab</code> 目录下的文件直接 <code>git push</code> 上去（本项目的 <code>Dockerfile</code> 默认已暴露 HF 要求的 <code>7860</code> 端口），3 分钟自动构建上线全球可访问链接！</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
