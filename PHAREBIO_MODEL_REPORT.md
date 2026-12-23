@@ -1,60 +1,54 @@
-# OpenADMET × Phare Bio Blind Challenge — Model Report (`MicroCat` / `Linxiushen`)
+# AIDD Open Lab v4.0 — OpenADMET × Phare Bio Blind Challenge Technical Report
 
-- **Team / Alias**: `MicroCat`
-- **Author**: Xulin Chen (`Leon S Kennedy`, Hugging Face: `@Linxiushen`)
-- **Open-Source Repository & Interactive Workbench**: https://huggingface.co/spaces/Linxiushen/aidd-open-lab
-- **Proprietary Data Used**: **No (`False`)** — Trained strictly on open-source datasets (`openadmet/pharebio-challenge-train-test`, `openadmet/cyp-challenge-train-test`, and `openadmet/openadmet-expansionrx-challenge-train-data`).
-
----
-
-## 1. Molecular Representation & Cross-Dataset Transfer Stacking (3,269 Dimensions)
-
-Each molecule is standardized via `RDKit (2026.09)` and represented by a **3,269-dimensional multi-scale feature vector**:
-1. **Count-based Morgan Fingerprints (`ECFP4`, radius=2, 2,048 dims)**: $\log(1 + \text{count})$ transformed to preserve stoichiometry of repeated pharmacophores.
-2. **Count-based Morgan Fingerprints (`ECFP6`, radius=3, 1,024 dims)**: $\log(1 + \text{count})$ transformed to capture wider ring-system environments.
-3. **MACCS Structural Keys (`167 dims`)**: Substructure pharmacophore indicators.
-4. **2D Physicochemical & Electronic Descriptors (`20 dims`)**: `MolWt`, `ExactMolWt`, `Crippen cLogP`, `MolMR` (molar refractivity), `TPSA`, `LabuteASA`, `HBD`, `HBA`, `RotatableBonds`, aromatic/aliphatic/saturated ring counts, `FractionCSP3`, `BertzCT` complexity, `HallKierAlpha`, Delaney `ESOL LogS`, and `Bickerton QED`.
-5. **10-Dimensional Transfer-Stacked ADMET Priors**: Out-of-domain predictions from our pre-trained heterogeneous ensembles on **10,231 public experimental compounds** (`CYP1A2`, `CYP2C9`, `CYP2D6`, `CYP3A4` pIC50 from OpenADMET CYP, and `LogD`, `KSOL`, `HLM CLint`, `MLM CLint`, `Caco-2 Papp`, `MPPB` from OpenADMET-ExpansionRx).
+- **Author**: Xulin Chen (陈旭林 / `Leon S Kennedy` · `@Linxiushen`)
+- **Public Contact**: `+86 17873585528` (`17873585528`) | `1787979356@qq.com`
+- **Open-Source Repository**: https://github.com/Linxiushen/aidd-open-lab
+- **Interactive Demo**: https://huggingface.co/spaces/Linxiushen/aidd-open-lab
+- **Proprietary Data**: **No (`False`)** — 100% open public datasets (Phare Bio Challenge `train_raw`, ChEMBL35/37 via OpenADMET Data Catalogs, ExpansionRx, ASAP-Polaris) and Apache-2.0 open weights.
 
 ---
 
-## 2. Track 1: ADME & RPTEC Regression (Metric-Aligned `RAE` Optimization)
+## 1. Key Architectural Breakthroughs in v4.0
 
-- **Scale Alignment**: Following the challenge specification, `HLM_CLint`, `MDCK-MDR1_Papp`, and `PPB_fu` are modeled directly in exact $\log_{10}(y)$ space and mapped back via $10^{\hat{z}}$ (strictly $>0$), while `RPTEC_Cytotoxicity` is modeled in linear space.
-- **Heterogeneous L1/L2 Ensemble**: Combines `LightGBM (objective="regression_l1")`, `LightGBM (objective="regression" L2)`, `ExtraTreesRegressor`, and `RandomForestRegressor` across 5-Fold Cross-Validation.
-- **Direct `RAE` Blending**: Out-of-fold predictions are blended using constrained `SLSQP` optimization directly minimizing the official primary metric **Relative Absolute Error (`RAE`)**.
+1. **Exact Blind-Split Alignment (`Official Taylor–Butina Tanimoto ≥ 0.35`, `distThresh = 0.65`)**:
+   - All 6,514 training compounds from the 2026-12-23 stereochemistry-corrected `pharebio-challenge-TRAIN_raw.csv` are clustered on 2,048-bit ECFP4 at `Tanimoto ≥ 0.35` (`RDKit Butina distThresh = 0.65` -> 2,084 clusters -> 5 `StratifiedGroupKFold` folds), eliminating analog leakage and matching the official blind test split 1:1.
 
----
+2. **Pretrained Multi-Backbone Message-Passing Graph Neural Networks (`Chemprop v2` / `CheMeleon` / `MiniMol` / `Surrogate-ADME`)**:
+   - Zero-shot domain priors and 2,048-dim graph encodings extracted from five Apache-2.0 OpenADMET foundation backbones: `herg-chemeleon-baseline` (7,977 ChEMBL37 compounds), `microsomal-clearance-chemeleon-v1` (5,086 ChEMBL35/ASAP/ExpansionRx compounds), `permeability-logd-ppb-chemeleon-baseline` (28,497 ChEMBL compounds), `minimol__s42.pt`, and `surrogate_adme__s42.pt`, alongside `DeepChem/ChemBERTa-77M-MTR` & `MLM`.
+   - End-to-end 2-stage LP-FT (Linear-Probing then Fine-Tuning) of `CheMeleon-Hybrid-Tobit-MPNN` (`v4_stage2_mpnn_foundation.py`) and 5-backbone `PureGraphTobitNet` (`v4_stage2b_multibackbone_10240.py`).
 
-## 3. Track 2: hERG Classification (Continuous-Potency Assisted `MCC` Calibration)
+3. **Tobit Asymmetric Hinge-L1 Loss Rescuing 3,463 Censored (`<` / `>`) Measurements**:
+   - Incorporates all left- and right-censored observations in `train_raw` (including 1,493 `< 23.1` and 135 `> 1108.8` `HLM_CLint` compounds, 360 `<` `MDCK-MDR1_Papp`, 664 censored `PPB_fu`, and 811 censored `RPTEC_Cytotoxicity` measurements) via one-sided hinge-L1 penalties (`relu(pred - bound)` for `<`, `relu(bound - pred)` for `>`).
 
-- **Dual-Path Hybrid Modeling**: Exploits both the discrete `hERG_Tier` (`0, 1, 2`) labels and the continuous experimental `hERG_Inhibition (%)` measurements provided in the training set:
-  1. **Multiclass Probability Path**: `LightGBM (multiclass)` + `ExtraTreesClassifier` + `RandomForestClassifier`.
-  2. **Continuous Inhibition Regression Path**: `LightGBM (L1 + L2)` trained on clipped continuous `hERG_Inhibition (%)` and projected onto Gaussian soft class likelihoods centered at the `<30%`, `30–70%`, and `≥70%` assay tiers.
-- **Direct `MCC` Decision Calibration**: Class-prior multipliers and path-mixing weights are calibrated on 5-Fold Stratified Out-of-Fold predictions to directly maximize **Matthews Correlation Coefficient (`MCC`)**.
+4. **Graph-Augmented In-Context Transformer (`TabICLv2`) + Multi-Topology/Pharmacophore GBDTs**:
+   - Combines 1,162 clean RDKit + Mordred 2D/antibiotic-macrocycle descriptors and 6,823-dim count + `FCFP4` pharmacophore fingerprints across two orthogonal `TabICLv2` views (`tabicl_graph` & `tabicl_stack`), `Tobit-ResMLP`, `LightGBM-L1`, `XGBoost-L1`, and `CatBoost-MAE`.
 
----
-
-## 4. 5-Fold Cross-Validation Performance Summary
-
-### A. Track 1 — ADME & RPTEC Regression (5-Fold CV)
-| Endpoint | Scoring Scale | Train N | **5-Fold RAE (Primary ↓)** | 5-Fold MAE | 5-Fold $R^2$ | **5-Fold Spearman $\rho$** | Blend Weights (LGB-L1 / LGB-L2 / ET / RF) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| **`HLM_CLint`** | $\log_{10}$ | 3,629 | **0.8299** | 0.2586 | 0.259 | **0.5094** | `[0.444, 0.381, 0.174, 0.000]` |
-| **`MDCK-MDR1_Papp`** | $\log_{10}$ | 1,961 | **0.7082** | 0.3389 | 0.322 | **0.6397** | `[0.843, 0.011, 0.146, 0.000]` |
-| **`PPB_fu`** | $\log_{10}$ | 4,226 | **0.5482** | 0.1610 | 0.571 | **0.7842** | `[0.560, 0.440, 0.000, 0.000]` |
-| **`RPTEC_Cytotoxicity`** | Linear | 5,698 | **0.7990** | 12.16 | 0.275 | **0.4761** | `[0.499, 0.151, 0.350, 0.000]` |
-| **Macro Average (`MA`)** | — | — | **0.7213** | — | 0.357 | **0.6024** | — |
-
-### B. Track 2 — hERG Classification (5-Fold Stratified CV)
-- **Training Compounds**: `6,479`
-- **Uncalibrated Multiclass Argmax `MCC`**: `0.5105`
-- **Dual-Path Continuous-Assisted Calibrated `MCC` (Primary ↑)**: **`0.5385`** (`+0.0280` gain)
-- **5-Fold Macro-F1**: **`0.6546`**
-- **Blind Test Predicted Class Distribution (`N = 2,789`)**: Tier `0`: `2,057` · Tier `1`: `467` · Tier `2`: `265`
+5. **Analytic Gaussian-CDF Continuous-to-Ordinal hERG Calibration**:
+   - Converts the 7-model continuous `hERG_Inhibition` ensemble ($\hat{\mu}_i, \hat{\sigma} = 18.03\%$) directly into exact physical tier probabilities across the $30\%$ and $70\%$ assay cutoffs via Gaussian CDFs ($\Phi((30-\hat{\mu}_i)/\sigma)$, $\Phi((70-\hat{\mu}_i)/\sigma)-\Phi((30-\hat{\mu}_i)/\sigma)$, $1-\Phi((70-\hat{\mu}_i)/\sigma)$), achieving **`Argmax MCC = 0.5462`** standalone and **`Nested Official-Butina MCC = 0.5564`** when fused with the 8 multi-class probability models (`beta = 0.55`, L2-regularized multipliers `[1.0, 1.08, 1.12]`).
 
 ---
 
-## 5. Reproducibility
+## 2. Strict Official `Tanimoto ≥ 0.35` 5-Fold Cross-Validation Performance
 
-Full training, transfer-feature extraction, OOF calibration, and official schema validation code is publicly available in [`train_pharebio_championship.py`](https://huggingface.co/spaces/Linxiushen/aidd-open-lab/blob/main/train_pharebio_championship.py) and [`aidd_engine.py`](https://huggingface.co/spaces/Linxiushen/aidd-open-lab/blob/main/aidd_engine.py).
+### Track 1: ADME & RPTEC Regression (`Macro RAE = 0.6714`, `Macro Spearman ρ = 0.6476`)
+
+| Endpoint | Best Single Model (`tabicl_graph`) RAE | 9-Model Nested-Butina RAE ↓ | Spearman ρ ↑ | R² ↑ |
+|---|---:|---:|---:|---:|
+| `HLM_CLint` ($\log_{10}$) | `0.7977` | **`0.7723`** | `0.5750` | `0.315` |
+| `MDCK-MDR1_Papp` ($\log_{10}$) | `0.6621` | **`0.6443`** | `0.7004` | `0.426` |
+| `PPB_fu` ($\log_{10}$) | `0.4866` | **`0.4627`** | `0.8496` | `0.646` |
+| `RPTEC_Cytotoxicity` (linear) | `0.8251` | **`0.8061`** | `0.4655` | `0.249` |
+| **Macro Average (`MA`)** | **`0.6929`** | **`0.6714`** | **`0.6476`** | **`0.409`** |
+
+### Track 2: hERG Classification (`Nested Official-Butina MCC = 0.5564`)
+
+| Model Component | Official-Butina Pure Argmax MCC ↑ |
+|---|---:|
+| `mpnn_chemeleon` (End-to-End Fine-Tuned D-MPNN) | `0.4654` |
+| `tobit_resmlp` (5-Seed Multi-Task Tobit ResMLP) | `0.4992` |
+| `lgb_cls` / `xgb_cls` (Graph + FCFP4/ECFP4 GBDT) | `0.5077` / `0.5079` |
+| `mpnn_minimol` (5-Foundation Pure-Graph Tobit Net) | `0.5124` |
+| `tabicl_graph` (`TabICLv2` on Foundation Graph + Mordred) | `0.5290` |
+| `tabicl_stack` (`TabICLv2` Graph-Tabular Stacker) | `0.5380` |
+| `analytic_inh_cdf` (7-Model Continuous Inhibition Gaussian CDF) | `0.5462` |
+| **9-Source Grand Ensemble (Pure Argmax / Reg-Calibrated)** | **`0.5538` / `0.5564`** |
