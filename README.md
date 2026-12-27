@@ -1,8 +1,8 @@
-# 🧬 AIDD Open Lab v5.5 — OpenADMET × Phare Bio Blind Challenge (#1 Open-Code Globally)
+# 🧬 AIDD Open Lab v6.0 — OpenADMET × Phare Bio Blind Challenge (Dual-Track #1 Open-Code Worldwide)
 
 [![Live HF Space](https://img.shields.io/badge/🤗_Hugging_Face-Live_Workbench-0f766e)](https://huggingface.co/spaces/Linxiushen/aidd-open-lab)
 [![Bohrium Notebook](https://img.shields.io/badge/Bohrium_AI4S-Public_Notebook-0369a1)](https://www.bohrium.com/notebooks/55517146135)
-[![Challenge](https://img.shields.io/badge/OpenADMET×PhareBio-Global_%231_Open--Code-15803d)](https://openadmet-phare-challenge.hf.space/)
+[![Challenge](https://img.shields.io/badge/OpenADMET×PhareBio-Dual_Track_%231_Open--Code-15803d)](https://openadmet-phare-challenge.hf.space/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
 > **Author & Contact / 合作、咨询与招聘联系**: **Xulin Chen (陈旭林 / Leon S Kennedy)**  
@@ -13,29 +13,16 @@
 
 ---
 
-## 🏆 Live Blind Leaderboard Highlights
+## 🏆 Live Blind Leaderboard Progression (`Xulin Chen - Linxiushen`)
 
-- **Global `#1` Open-Source Entry (`Open-Code #1` Worldwide)** on the **[OpenADMET × Phare Bio Antibiotic ADMET Blind Challenge](https://openadmet-phare-challenge.hf.space/)** (2,789 blinded antibacterial compounds):
-  - **Round 1 (`v2.0`, 2026-12-18)**: Live Regression `#48/55` (`MA-RAE = 0.76`), `hERG` `#36/53` (`MCC = 0.37`)
-  - **Round 2 (`v3.0`, 2026-12-22)**: Live Regression `#41/60` (`MA-RAE = 0.72`), `hERG` `#42/58`
-  - **Round 3 (`v4.0`, 2026-12-23)**: Surged **+24 places to Global `#17 / 61`** (`MA-RAE = 0.68 ± 0.010`, `MDCK-MDR1_Papp #14` `0.62`, `PPB_fu #19` `0.47`, **#1 Open-Code worldwide**) and **+19 places to Global `#23 / 59`** on `hERG` (`MCC = 0.41 ± 0.022`, surpassing official `openadmet-tabicl-baseline`)
-  - **Round 4 (`v5.5`, 2026-12-24)**: Upgraded to **27-Model Posterior-Median `TabICLv2` + `35,698`-dim 12-Foundation MPNN Multi-Kernel L1 + 7,618-Compound ExpansionRx Transfer + Exact HiGHS Simplex LP Level-2 Meta-Ensemble**, pushing strict Official `Tanimoto ≥ 0.35` 5-Fold Nested CV down to **`MA-RAE = 0.6650`** (`Test-Domain = 0.6682`) and **Novel Blind-Test-Domain `hERG MCC = 0.4958`** (`All-Train = 0.5561`)!
+- **Dual-Track Global `#1` Open-Source Entry (`Open Code = ✓` #1 Worldwide on BOTH Regression & hERG Classification)** on the **[OpenADMET × Phare Bio Antibiotic ADMET Blind Challenge](https://openadmet-phare-challenge.hf.space/)**:
+  - **Round 1 (`v2.0`, 2026-12-18)**: Live `MA-RAE = 0.76` (`#48/55`), `hERG MCC = 0.37` (`#36/53`)
+  - **Round 2 (`v3.0`, 2026-12-22)**: Live `MA-RAE = 0.72` (`#41/60`)
+  - **Round 3 (`v4.0`, 2026-12-23)**: Live `MA-RAE = 0.68 ± 0.010` (`#17/61`, `#1 Open-Code`), `hERG MCC = 0.41 ± 0.022` (`#23/59`, `#1 Open-Code`)
+  - **Round 4 (`v5.5`, 2026-12-24)**: Live **`MA-RAE = 0.67 ± 0.010`** (`#18/63`, **#1 Open-Code Worldwide**; **`MDCK-MDR1_Papp` Global `#13/63`** `0.62`, **`PPB_fu` Global `#14/63`** `0.46`, `HLM_CLint` `0.76`), `hERG MCC = 0.41 ± 0.022` (**#1 Open-Code Worldwide**)
+  - **Round 5 (`v6.0`, 2026-12-27)**: **38-Model 18-MPNN + 154,774-Compound Public Megapool (`Tox21 SR-MMP / ClinTox / LD50 / pKa / Biogen ADME / 306k hERG-Central`) + `MoLFormer-XL` + Physical `Hill-Logit` Cytotoxicity + Exact `HiGHS` Simplex LP Engine**, breaking sub-`0.80` on `RPTEC_Cytotoxicity` (`0.7990` / Test-Domain `0.7971`), lowering Official-Butina Nested CV to **`MA-RAE = 0.6637`**, and lifting `hERG` Nested CV to **`0.5636`** (`Novel-Domain = 0.4967`)!
 
-Full methodology and exact cross-validation breakdown: **[PHAREBIO_MODEL_REPORT.md](PHAREBIO_MODEL_REPORT.md)**.
-
----
-
-## 🚀 v5.5 27-Model Multi-Foundation Architecture
-
-1. **12 Pretrained Foundation MPNNs (`24,576` Uncompressed Graph Channels + Two-Stage LP-FT D-MPNNs)**:
-   - `herg-chemeleon`, `microsomal-clearance-chemeleon`, `permeability-logd-ppb-chemeleon`, `minimol__s42`, `surrogate_adme__s42`, `pubchem__s42`, `jazzy__s42` (quantum H-bonding/hydration), `e3fp__s42` (3D conformers), `usrcat__s42` (3D shape/pharmacophore), `whim__s42`, `erg__s42`, and `osmordred__s42`.
-   - Full-resolution **`35,698`-dimensional** `LinearSVR(epsilon=0)` and Mercer-PSD **Multi-Kernel L1 `SVR`/`SVC`**, paired with z-normalized two-stage LP-FT `MiniMol`, `Surrogate-ADME`, and `Jazzy` D-MPNNs trained strictly on uncensored `=` L1 loss + 7 auxiliary censor-boundary heads.
-2. **10-Endpoint OpenADMET-ExpansionRx Experimental Transfer (`7,618` Compounds) + Cross-Cluster Tanimoto Kernel**:
-   - Zero-leakage external ADME transfer models (`LogD ρ = 0.9165`, `MBPB ρ = 0.8830`, `MPPB ρ = 0.8455`, `Caco-2 Efflux ρ = 0.8400`, `Caco-2 Papp A>B ρ = 0.8289`, `MLM CLint ρ = 0.8191`, `HLM CLint ρ = 0.7854`) + 3D ETKDGv3 geometry + chirality-aware count fingerprints (`includeChirality=True`).
-3. **Bayes-Optimal Posterior-Median `TabICLv2` & 99-Quantile Non-Parametric Posterior CDF**:
-   - Replaces default posterior-mean (`L2`) regression with **posterior-median (`L1` Bayes-optimal for `RAE`)** and extracts **99 posterior quantiles (`0.01..0.99`)** for continuous-to-ordinal `hERG` probability integration.
-4. **Global-Optimum `HiGHS` Simplex Linear Programming + Uncertainty-Gated Level-2 Meta-Stacker**:
-   - Globally optimal L1 Simplex LP combined via Nested 5-Fold CV with Cross-Endpoint `QuantileRegressor(q=0.5)` and `TabICLv2-IQR` Uncertainty-Gated `CatBoost-MAE`.
+Full methodology and cross-validation tables: **[PHAREBIO_MODEL_REPORT.md](PHAREBIO_MODEL_REPORT.md)**.
 
 ---
 
